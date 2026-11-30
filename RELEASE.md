@@ -1,5 +1,25 @@
 # sunspecctl Releases
 
+## v0.11.0
+
+**Date:** 2026-11-30
+**Previous release:** v0.10.0
+
+No command or flag is added or changed. One behaviour of `serve` changes; it is listed under Breaking.
+
+### Breaking
+
+- `serve`: **a client write whose client disconnects while the device decides it is stored and printed again, as up to v0.9.3.** When the client of a write (FC 06 or 16) closes its connection in the instant between the server reading the request and the device accepting it, the write now takes effect in the served registers, and `serve` prints it on standard output (a `write from <client>: …` line, or with `--json` a write event, docs/json-output.md § Write event), although no client receives the answer. With v0.10.0 such a write was refused with exception 4, left the registers unchanged and was not printed. This follows go-sunspec v0.14.0, where a client that leaves no longer ends a write decision (go-sunspec RELEASE.md, v0.14.0, Breaking). A write whose request is cancelled because `serve` is stopping (interrupt or `SIGTERM`) is still refused and not printed, also when its client had left first. A tool that reads these lines to follow the served registers sees every write that took effect, as before; one that counted only writes a client was answered for can now see a write no client was answered for.
+
+### Changed
+
+- Built on go-sunspec v0.14.0 (was v0.13.0) and go-modbus v1.25.0 (was v1.24.0) (go-sunspec RELEASE.md, v0.14.0; go-modbus RELEASE.md, v1.24.1..v1.25.0). Apart from the change above:
+  - `serve` reads none of the new keys (`ConnectionID`, `RequestSeq` on go-sunspec's `ServerWrite`, `ServerRead` and `ServerEvent`, and on go-modbus's request structs); the `write` output has the same fields as before.
+  - `serve` sets no `OnRead`, `OnEvent`, authorizer or `CloseConnection`, so the rest of the go-modbus and go-sunspec changes do not reach it.
+  - The client commands read with FC 03 and 04 only and never write; go-modbus v1.25.0 does not change the client. Nothing changes on the wire.
+
+---
+
 ## v0.10.0
 
 **Date:** 2026-11-30
