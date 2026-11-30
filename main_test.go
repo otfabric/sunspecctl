@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -449,7 +450,8 @@ func TestModels(t *testing.T) {
 	))
 
 	var disc sunspec.DiscoveryResult
-	decodeJSON(t, runCLI(t, "--json", "models", "--url", url), &disc)
+	r := runCLI(t, "--json", "models", "--url", url)
+	decodeJSON(t, r, &disc)
 	if disc.BaseAddress != 40000 || len(disc.Models) != 4 {
 		t.Fatalf("models --json: base %d, %d models", disc.BaseAddress, len(disc.Models))
 	}
@@ -469,6 +471,15 @@ func TestModels(t *testing.T) {
 	}
 	if len(disc.Warnings) != 1 || !strings.Contains(disc.Warnings[0], "64950") {
 		t.Errorf("Warnings = %q", disc.Warnings)
+	}
+	// Anomalies (go-sunspec v0.13.0) is part of the document, with the
+	// field names and numbers docs/json-output.md gives.
+	wantAnomalies := []sunspec.DiscoveryAnomaly{{Kind: sunspec.AnomalyNoSchema, ModelIndex: 3, ModelID: 64950, Address: 40172}}
+	if !slices.Equal(disc.Anomalies, wantAnomalies) {
+		t.Errorf("Anomalies = %+v, want %+v", disc.Anomalies, wantAnomalies)
+	}
+	if !strings.Contains(r.stdout, `"Anomalies": [`) || !strings.Contains(r.stdout, `"Kind": 1,`) {
+		t.Errorf("models --json has no Anomalies with Kind 1:\n%s", r.stdout)
 	}
 }
 
