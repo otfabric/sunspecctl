@@ -1,5 +1,31 @@
 # sunspecctl Releases
 
+## v0.10.0
+
+**Date:** 2026-11-30
+**Previous release:** v0.9.3
+
+No command or flag is added or changed. `models --json` has one more field.
+
+### Added
+
+- `models --json`: the discovery document has `Anomalies`, go-sunspec's typed form of `Warnings`: null when there is nothing to note, otherwise one entry per model without a schema and one when the chain was cut off before its end marker, each with `Kind` (1 no schema, 2 chain cut off), `ModelIndex`, `ModelID` and `Address` (docs/json-output.md). No existing field changes. A consumer that refuses unknown fields must accept it.
+
+### Changed
+
+- Built on go-sunspec v0.13.0 (was v0.12.2) and go-modbus v1.24.0 (was v1.23.0) (go-sunspec RELEASE.md, v0.12.3..v0.13.0; go-modbus RELEASE.md, v1.24.0). For the tool this means:
+  - `serve`: a client write whose request was cancelled while the device decided it (the client disconnected in that instant, or the server was being stopped) is no longer stored: the client is answered with exception 4 if it is still connected, and the write is not printed. Up to v0.9.3 it was stored and printed. A write the client sent and then left before the device looked at it is stored and printed as before.
+  - `serve`: when the server stops (interrupt or `SIGTERM`), requests a client already sent but the server had not yet started handling are no longer handled. Requests already being handled are answered as before.
+  - `serve` sets none of the new decision points or observations of go-sunspec (`ServerOptions.OnRead`, `OnEvent`) or go-modbus (`ConfigureTLS`, `Server.CloseConnection`, `MetricsExtensions`), and no request or connection authorizer.
+  - The client commands read with FC 03 and 04 only and never write, so the new write decision point of go-sunspec (`Device.WriteOptions`) and the client-side TLS hook of go-modbus do not apply to them. Nothing changes on the wire.
+- The Release workflow uses the shared `go-binary-release.yml` at v3.9.0 (was v3.8.0), which refuses release notes marked as a draft.
+
+### Tests
+
+- `TestModels` checks `Anomalies` in `models --json` for a device with a vendor model.
+
+---
+
 ## v0.9.3
 
 **Date:** 2026-11-23

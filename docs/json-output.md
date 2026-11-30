@@ -68,11 +68,14 @@ One line, not indented, the keys always present and in this order:
     }
   ],
   "Warnings": null,
+  "Anomalies": null,
   "Raw": { "...": "go-modbus's low-level discovery result" }
 }
 ```
 
 `Schema` is the whole SunSpec model definition of go-sunspec's registry, with its points, which makes this document large; it is null when `SchemaKnown` is false. `DecodingSupported` false means that reads return raw registers only. `Warnings` has one note per model without a schema. `Raw` is kept for debugging and is not part of the contract.
+
+`Anomalies` (since v0.10.0, go-sunspec v0.13.0) says what `Warnings` says, as values: null when there is nothing to note, otherwise one entry per model without a schema and one when the chain was cut off before its end marker, such as `{ "Kind": 1, "ModelIndex": 3, "ModelID": 64950, "Address": 40172 }`. `Kind` is 1 for a model without a schema and 2 for a chain cut off at go-sunspec's limit of models; `ModelIndex` is the model's index in `Models`, or -1 for the chain as a whole; `ModelID` is the model's ID (0 for the chain); `Address` is the model's ID register, or for a cut chain the address after the last header read.
 
 ## Decoded model
 
