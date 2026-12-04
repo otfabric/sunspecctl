@@ -214,7 +214,7 @@ ID     NAME                                    START  LENGTH
 
 The device runs until you press Ctrl-C or the process is terminated (SIGINT or SIGTERM); it then closes its connections, prints `shutting down` on standard error and exits with status 0. The file is validated completely before the device starts listening: an error names the model and point it concerns and the exit status is 3.
 
-The device serves at most 10 clients at a time. A connection beyond that is closed at once; a connection on which no request arrives for 120 seconds is closed and frees its slot. The warnings and errors of the Modbus server are printed on standard error, one line each, escaped like any text output: a connection refused at that limit, a failed TLS handshake, a request whose handling did not end normally (answered with exception 4). Requests that are served print nothing there.
+The device serves at most 10 clients at a time. A connection beyond that is closed at once; a connection on which no request arrives for 120 seconds is closed and frees its slot. The warnings and errors of the Modbus server are printed on standard error, one line each, escaped like any text output: a connection refused at that limit, a failed TLS handshake, a request whose handling did not end normally (answered with exception 4). A refused connection is printed just after it was refused, not before; while standard error is slow, at most 64 such lines wait, and the number of the others is printed instead. On `tcp+tls://` the TLS handshakes of one client host run one at a time. Requests that are served print nothing there.
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -408,7 +408,7 @@ Tests need no hardware: they run against the SunSpec fixture server of go-sunspe
 ## Requirements
 
 - Go 1.26+ to build from source (not needed with the installer)
-- [otfabric/go-sunspec](https://github.com/otfabric/go-sunspec) v0.14.0+ and [otfabric/go-modbus](https://github.com/otfabric/go-modbus) v1.25.0+
+- [otfabric/go-sunspec](https://github.com/otfabric/go-sunspec) v0.16.0+ and [otfabric/go-modbus](https://github.com/otfabric/go-modbus) v1.28.0+
 
 ## Contributing
 
