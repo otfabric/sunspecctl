@@ -330,7 +330,10 @@ func TestServeWriteDuringStatus(t *testing.T) {
 }
 
 // serve accepts 10 clients at a time. A connection beyond that is closed at
-// once, and the Modbus server's warning about it is printed on stderr.
+// once, and the Modbus server's warning about it is printed on stderr. Since
+// go-modbus v1.26.0 the warning is written by a goroutine of the server
+// after the connection was refused, not by the accept loop before: the test
+// waits for it before it stops serve.
 func TestServeReportsRefusedConnection(t *testing.T) {
 	out := newGatedWriter(func(string) bool { return false })
 	s := serveWith(t, out)
@@ -344,6 +347,7 @@ func TestServeReportsRefusedConnection(t *testing.T) {
 	if _, err := openClient(t, s.url).ReadRegister(ctx, 3, 40000, modbus.HoldingRegister); err == nil {
 		t.Fatal("an eleventh client was served")
 	}
+	s.stderr.waitFor(t, "max. number of concurrent connections reached")
 	if err := s.stop(t); err != nil {
 		t.Errorf("serve returned %v", err)
 	}

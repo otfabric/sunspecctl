@@ -1,5 +1,37 @@
 # sunspecctl Releases
 
+## v0.12.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.11.0
+
+No command or flag is added or changed. Built on go-sunspec v0.16.0 and go-modbus v1.28.0, which fix three go-modbus server advisories that reach `serve`. Two behaviours of `serve` on standard error and with TLS change; they are listed under Breaking.
+
+### Breaking
+
+- **`serve`: refused connections are reported on standard error after the fact.** A connection refused at the limit of 10 clients is printed just after it was refused, by a goroutine of the Modbus server, not before by the loop that accepts connections. A tool that reads standard error sees the same line, possibly after lines that follow it in time. While standard error is slow, at most 64 such lines wait; the others are counted, and their number is printed instead ("N log entries of the accept loop were dropped while the logger was busy"). This follows go-modbus v1.26.0.
+- **`serve` on `tcp+tls://`: one client host handshakes at a time.** A burst of connections from one host is still admitted, but their TLS handshakes run one at a time. With all 10 slots taken, a connection from a host that already has a handshake in progress is refused. A connection from another host can take the place of a waiting one. This follows go-modbus v1.28.0 (`MaxPendingPerHost`, default 1 with 10 clients); `serve` does not set it.
+
+### Changed
+
+- **Built on go-sunspec v0.16.0 (was v0.14.0) and go-modbus v1.28.0 (was v1.25.0).** See go-sunspec RELEASE.md v0.15.0..v0.16.0 and go-modbus RELEASE.md v1.26.0..v1.28.0.
+  - **Advisories.** `serve` runs a go-modbus server, which every go-modbus version below v1.28.0 exposes to three advisories:
+    - [GHSA-6g9q-q7c5-h7j7](https://github.com/otfabric/go-modbus/security/advisories/GHSA-6g9q-q7c5-h7j7): on `tcp+tls`, client slots can be held by connections that never finish the handshake;
+    - [GHSA-9552-vg26-g32x](https://github.com/otfabric/go-modbus/security/advisories/GHSA-9552-vg26-g32x): refusal log lines on the accept loop let a peer stop new admissions. `serve` logs refusals on standard error, so this reached it;
+    - [GHSA-842x-6v6x-m38p](https://github.com/otfabric/go-modbus/security/advisories/GHSA-842x-6v6x-m38p): on `tcp+tls`, goroutines of evicted handshakes are kept without bound.
+
+    Upgrade if you run `serve` where untrusted clients can reach it.
+  - **go-sunspec.**
+    - v0.16.0 makes the device's `OnEvent` asynchronous. `serve` sets no `OnEvent`, only `OnWrite`, so the write lines are printed as before.
+    - v0.15.0 bounds `Update` retries. `serve` sets no `MaxPendingDecisions` and does not update models while it serves.
+  - **Client commands.** They read with FC 03 and 04 only, as before, and nothing changes on the wire. go-modbus's `Client.Close` now returns after `--timeout` when a connection does not close, which only bounds the end of a command.
+
+### Tests
+
+- `TestServeReportsRefusedConnection` waits for the warning of the refused connection before it stops `serve`, since go-modbus now writes it after the refusal.
+
+---
+
 ## v0.11.0
 
 **Date:** 2026-11-30
