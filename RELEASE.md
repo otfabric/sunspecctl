@@ -1,5 +1,28 @@
 # sunspecctl Releases
 
+## v0.13.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.12.0
+
+`serve` prints the client writes and the Modbus server's warnings on goroutines of its own, so that a standard output or standard error that does not keep up no longer holds up the clients. No command or flag is added or changed. Built on go-sunspec v0.16.0 and go-modbus v1.28.0, as before.
+
+### Breaking
+
+- **`serve` drops write events that standard output does not take in time.** Up to 1024 write events wait for standard output; one beyond that is dropped, and `dropped <n> write events: standard output did not keep up` (with `--json` the document `{"Event": "dropped", "Dropped": <n>}`) is printed before the next one. Before, a client write held a lock shared by every client while it was printed, so one write waiting for standard output stopped the writes of every client, and their connections kept their slots. The order of the printed writes is still the order in which they took effect.
+- **`serve`: standard error is written the same way.** Up to 1024 lines wait for it; a line beyond that is dropped, and `dropped <n> lines: standard error did not keep up` is printed before the next one. When `serve` stops it waits at most 2 s for each output, and standard error names the write events that were not printed (`<n> write events not printed: standard output did not keep up`).
+- **`serve`: a standard output that fails no longer fails the client's write.** A write of standard output that does not return normally is reported on standard error (`printing to standard output failed: …`, with its stack, on one line), and the client's write, which has taken effect, is answered normally. Before, the client got exception 4 (server device failure) for a write the device had stored. A write that arrives while the layout is printed is answered at once, and printed after the layout.
+
+### Documentation
+
+- README.md and docs/json-output.md: the queues, the dropped events and the `dropped` document.
+
+### Tests
+
+- `TestC01BlockingStandardOutput`: client A's write event waits on standard output; client B's write and read are answered within 3 s, and once `serve` is told to stop it returns within its bounds and names the write events not printed. Against v0.12.0 it fails: client B's write waits for client A's write event to be printed. `TestServeStopsWhileTheStatusWaits`, `TestServeReportsOutputFailure`, `TestPrinterDropsAndCounts`, `TestPrinterCloseIsBounded`, `TestPrinterOutputFailure`. `TestServeWriteDuringStatus` now requires the write to be answered while the layout waits.
+
+---
+
 ## v0.12.0
 
 **Date:** 2026-12-04
