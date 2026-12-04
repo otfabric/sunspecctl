@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -98,9 +99,10 @@ type writeEvent struct {
 
 // loggedServer serves a device and prints the client writes that took
 // effect, with log. Client writes are carried out one at a time, with mu
-// held, so that they are printed in the order they took effect; serve holds
-// mu while it prints its status, so that no write is printed before or inside
-// it. Reads are served without mu.
+// held, so that they are queued for printing in the order they took effect;
+// serve holds mu while it queues its status, so that no write is printed
+// before or inside it. log only queues: no client waits for the output.
+// Reads are served without mu.
 type loggedServer struct {
 	*sunspec.Server
 	log func(*sunspec.ServerWrite)
@@ -140,7 +142,8 @@ func (s *loggedServer) HandleHoldingRegisters(ctx context.Context, req *modbus.H
 // handshake, code the server calls that did not return normally) are printed
 // on w, one line each, through termSafe: client addresses and errors come
 // from the peer, and a stack is printed on the same line. Debug and info
-// entries, which go-modbus writes for every frame, are dropped.
+// entries, which go-modbus writes for every frame, are dropped. serve gives
+// it a printer as w, so that no connection waits for standard error.
 type serveLogger struct {
 	mu sync.Mutex
 	w  io.Writer
@@ -159,7 +162,8 @@ func (l *serveLogger) print(format string, args ...any) {
 }
 
 // writeLogger returns an observer that prints client writes to out, one line
-// (or, with --json, one document) per write. It is safe for concurrent use.
+// (or, with --json, one document) per write, in one call of out.Write. It is
+// safe for concurrent use.
 func writeLogger(out io.Writer) func(*sunspec.ServerWrite) {
 	var mu sync.Mutex
 	return func(w *sunspec.ServerWrite) {
@@ -187,6 +191,30 @@ func writeLogger(out io.Writer) func(*sunspec.ServerWrite) {
 		}
 		_, _ = fmt.Fprintf(out, "write from %s: model %d at %d: %s\n", termSafe(w.ClientAddr), w.ModelID, w.Address, strings.Join(parts, ", "))
 	}
+}
+
+// stdoutGap is the record of n write events that were not printed.
+func stdoutGap(n int64) []byte {
+	if flagJSON {
+		var b bytes.Buffer
+		_ = printJSON(&b, droppedEvent{Event: "dropped", Dropped: n})
+		return b.Bytes()
+	}
+	return fmt.Appendf(nil, "dropped %d write events: standard output did not keep up\n", n)
+}
+
+// droppedEvent is what serve prints, with --json, for write events it did
+// not print.
+type droppedEvent struct {
+	// Event is always "dropped".
+	Event string
+	// Dropped is the number of write events not printed.
+	Dropped int64
+}
+
+// stderrGap is the line of n lines of standard error that were not printed.
+func stderrGap(n int64) []byte {
+	return fmt.Appendf(nil, "dropped %d lines: standard error did not keep up\n", n)
 }
 
 // loadDeviceFile reads and parses a device file as devicefile.Load does, but
@@ -253,7 +281,7 @@ handshake) on standard error. The device runs until it is interrupted
 				base = &baseAddress
 			}
 			out := cmd.OutOrStdout()
-			logged := &loggedServer{log: writeLogger(out)}
+			logged := &loggedServer{}
 			srv, err := df.Server(&devicefile.ServerOptions{
 				UnitID:      unitID,
 				BaseAddress: base,
@@ -280,40 +308,61 @@ handshake) on standard error. The device runs until it is interrupted
 			if err != nil {
 				return fmt.Errorf("serve: %w", err)
 			}
+			// Standard output and standard error are written by printers of
+			// their own, which drop what does not fit in their queue and say
+			// so; when serve ends, it waits for each a bounded time, and names
+			// the write events that were not printed.
+			stderr := newPrinter(cmd.ErrOrStderr(), printQueueSize, stderrGap, nil)
+			stdout := newPrinter(out, printQueueSize, stdoutGap, func(v any) {
+				_, _ = fmt.Fprintln(stderr, termSafe(fmt.Sprintf("printing to standard output failed: %v", v)))
+			})
+			defer func() {
+				if n := stdout.close(printDrainTimeout); n > 0 {
+					_, _ = fmt.Fprintf(stderr, "%d write events not printed: standard output did not keep up\n", n)
+				}
+				stderr.close(printDrainTimeout)
+			}()
+			logged.log = writeLogger(stdout)
 			server, err := modbus.NewServer(&modbus.ServerConfig{
 				URL:           flagURL,
-				Logger:        &serveLogger{w: cmd.ErrOrStderr()},
+				Logger:        &serveLogger{w: stderr},
 				TLSServerCert: cert,
 				TLSClientCAs:  clientCAs,
 			}, logged)
 			if err != nil {
 				return fmt.Errorf("serve: %w", err)
 			}
-			// A client write that arrives before the status is printed waits
-			// for it.
+			// A client write that arrives before the status is queued waits
+			// for it, and is printed after it.
 			logged.mu.Lock()
 			if err = server.Start(); err != nil {
 				logged.mu.Unlock()
 				return withExit(exitTransport, fmt.Errorf("serve: listen on %s: %w", flagURL, err))
 			}
-			if flagJSON {
-				err = printJSON(out, device)
-			} else {
+			status := make(chan error, 1)
+			stdout.addFunc(func(out io.Writer) error {
+				if flagJSON {
+					return printJSON(out, device)
+				}
 				w := newOutputWriter(out)
 				printServedDevice(w, "Serving", device)
-				err = w.result()
-			}
+				return w.result()
+			}, status)
 			logged.mu.Unlock()
-			if err != nil {
-				_ = server.Stop()
-				return err
-			}
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			<-ctx.Done()
+			select {
+			case err := <-status:
+				if err != nil {
+					_ = server.Stop()
+					return err
+				}
+				<-ctx.Done()
+			case <-ctx.Done():
+			}
 
-			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "shutting down")
+			_, _ = fmt.Fprintln(stderr, "shutting down")
 			sctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 			defer cancel()
 			if err := server.Shutdown(sctx); err != nil {

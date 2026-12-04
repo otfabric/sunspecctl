@@ -337,7 +337,9 @@ A client can write the points SunSpec defines as writable (access `RW` in the mo
 write from 127.0.0.1: model 123 at 40176: WMaxLimPct = 50.5
 ```
 
-Writes are carried out one at a time, also those of different clients, and each is printed once it has taken effect, in that order: the last write printed for a point is the value the device holds. A write that arrives while `serve` prints the layout waits until the layout is printed.
+Writes are carried out one at a time, also those of different clients, and each is printed once it has taken effect, in that order: the last write printed for a point is the value the device holds. A write that arrives while `serve` prints the layout is printed after it.
+
+`serve` prints on goroutines of its own, so that no client waits for a standard output or standard error that does not keep up (a pipe whose reader stopped, a paused terminal). Up to 1024 lines wait for each; a write event beyond that is dropped, and `dropped <n> write events: standard output did not keep up` (with `--json` a [dropped event](docs/json-output.md#write-event)) comes before the next one printed. A line of standard error beyond that is dropped as well, and `dropped <n> lines: standard error did not keep up` comes before the next one. When `serve` stops it waits at most 2 s for each, and standard error names the write events that were not printed. A standard output that fails, or whose write does not return normally, is reported on standard error, once per write event; the write itself has taken effect and was answered.
 
 Writes to read-only points, to model headers, to the points that count group instances, to part of a multi-register point, to models given as `registers` and to unmapped addresses are refused with Modbus exception 2 (illegal data address). The simulated device stores what is written; it does not act on it — writing a power limit does not change the served power.
 

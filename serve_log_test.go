@@ -268,9 +268,10 @@ func TestServeConcurrentWritesToOneModel(t *testing.T) {
 	}
 }
 
-// A client write that arrives while the status is being printed is printed
-// after the whole status: the text table is not interrupted, and with --json
-// the first document is the served device.
+// A client write that arrives while the status is being printed is answered
+// without waiting for it, and printed after the whole status: the text table
+// is not interrupted, and with --json the first document is the served
+// device.
 func TestServeWriteDuringStatus(t *testing.T) {
 	for _, asJSON := range []bool{false, true} {
 		t.Run("json="+strconv.FormatBool(asJSON), func(t *testing.T) {
@@ -288,11 +289,17 @@ func TestServeWriteDuringStatus(t *testing.T) {
 
 			var werr error
 			done := writeInBackground(t, s.url, 40176, []uint16{1, 505}, &werr)
-			waitForWriteInDevice(t, done)
-			close(out.release)
-			waitClosed(t, done, "the write answered")
+			waitClosed(t, done, "the write answered while the status waits for standard output")
 			if werr != nil {
 				t.Fatalf("write: %v", werr)
+			}
+			close(out.release)
+			if asJSON {
+				out.waitFor(t, `"Event": "write"`)
+				out.waitFor(t, "\n}\n{\n")
+				out.waitFor(t, "  ]\n}\n")
+			} else {
+				out.waitFor(t, "WMaxLimPct = 50.5\n")
 			}
 
 			got := out.String()
@@ -370,24 +377,24 @@ func (w failingEventWriter) Write(p []byte) (int, error) {
 	return w.gatedWriter.Write(p)
 }
 
-// Code the Modbus server calls that does not return normally (here the write
-// log, on a standard output that fails that way) is reported on stderr, once,
-// on one line with its stack, and the request is answered with exception 4.
-func TestServeReportsHandlerFailure(t *testing.T) {
+// A standard output whose write does not return normally is reported on
+// stderr, once, on one line with its stack. The client write took effect
+// before it was printed, and was answered as such.
+func TestServeReportsOutputFailure(t *testing.T) {
 	out := failingEventWriter{newGatedWriter(func(string) bool { return false })}
 	s := serveWith(t, out)
 	out.waitFor(t, "40198  3\n")
-	err := openClient(t, s.url).WriteRegisters(context.Background(), 3, 40176, []uint16{1, 505})
-	if !errors.Is(err, modbus.ErrServerDeviceFailure) {
-		t.Errorf("write: %v, want server device failure", err)
+	if err := openClient(t, s.url).WriteRegisters(context.Background(), 3, 40176, []uint16{1, 505}); err != nil {
+		t.Errorf("write: %v", err)
 	}
+	s.stderr.waitFor(t, "printing to standard output failed")
 	if err := s.stop(t); err != nil {
 		t.Errorf("serve returned %v", err)
 	}
 	got := strings.Split(s.stderr.String(), "\n")
-	if len(got) != 3 || !strings.Contains(got[0], "[error]: ") || !strings.Contains(got[0], " for FC 0x10 from 127.0.0.1:") ||
-		!strings.Contains(got[0], ": standard output failed\\ngoroutine ") || got[1] != "shutting down" {
-		t.Errorf("stderr = %q, want one line for the handler, then shutting down", s.stderr.String())
+	if len(got) != 3 || !strings.HasPrefix(got[0], "printing to standard output failed: standard output failed\\ngoroutine ") ||
+		got[1] != "shutting down" {
+		t.Errorf("stderr = %q, want one line for the output, then shutting down", s.stderr.String())
 	}
 }
 
@@ -404,5 +411,54 @@ func TestServeLogger(t *testing.T) {
 		`handler: value\ngoroutine 1 [running]:\n\tmain.go:1` + "\n"
 	if got := buf.String(); got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestC01BlockingStandardOutput: standard output stops taking output while
+// client A's write event is printed. Client B's write and read are still
+// answered at once (no write waits for another client's event to be
+// printed), and once serve is told to stop it returns within its bounds and
+// names on stderr the write events it did not print.
+func TestC01BlockingStandardOutput(t *testing.T) {
+	out := newGatedWriter(isWriteEvent)
+	t.Cleanup(func() { close(out.release) })
+	s := serveWith(t, out)
+	out.waitFor(t, "40198  3\n")
+
+	var errA error
+	_ = writeInBackground(t, s.url, 40177, []uint16{600}, &errA)
+	waitClosed(t, out.blocked, "client A's write event to block on standard output")
+
+	b := openClient(t, s.url)
+	answered := make(chan error, 1)
+	go func() {
+		ctx := context.Background()
+		if err := b.WriteRegisters(ctx, 3, 40177, []uint16{700}); err != nil {
+			answered <- err
+			return
+		}
+		_, err := b.ReadRegister(ctx, 3, 40177, modbus.HoldingRegister)
+		answered <- err
+	}()
+	select {
+	case err := <-answered:
+		if err != nil {
+			t.Errorf("client B: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("client B's write waits for client A's write event to be printed")
+	}
+
+	s.cancel()
+	select {
+	case <-s.done:
+	case <-time.After(shutdownTimeout + 5*time.Second):
+		t.Fatal("serve did not return within its bounds while standard output is blocked")
+	}
+	if s.err != nil {
+		t.Errorf("serve returned %v", s.err)
+	}
+	if got := s.stderr.String(); !strings.Contains(got, "write events not printed: standard output did not keep up") {
+		t.Errorf("stderr = %q, want the write events not printed", got)
 	}
 }
