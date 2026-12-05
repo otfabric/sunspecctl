@@ -32,6 +32,8 @@ func TestHostileFlagValues(t *testing.T) {
 		{[]string{"detect", "--timeout", "-1s"}, "invalid --timeout -1s: use a positive duration such as 10s"},
 		{[]string{"poll", "--count", "1", "--timeout", "0"}, "invalid --timeout 0s: use a positive duration such as 10s"},
 		{[]string{"capture", "--timeout", "-5m"}, "invalid --timeout -5m0s: use a positive duration such as 10s"},
+		{[]string{"read", "--timeout", "10m1s"}, "invalid --timeout 10m1s: use at most 10m0s"},
+		{[]string{"poll", "--count", "1", "--timeout", "1h"}, "invalid --timeout 1h0m0s: use at most 10m0s"},
 		{[]string{"poll", "--interval", "0s"}, "invalid --interval 0s: use a positive duration such as 5s"},
 		{[]string{"poll-model", "--id", "1", "--interval", "-1s"}, "invalid --interval -1s: use a positive duration such as 5s"},
 		{[]string{"poll-point", "--model", "1", "--point", "Mn", "--count", "-1"}, "invalid --count -1: use 0 (poll until interrupted) or more"},

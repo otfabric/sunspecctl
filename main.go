@@ -172,6 +172,11 @@ func clientConfig() (conf modbus.Config, err error) {
 	if flagTimeout <= 0 {
 		return conf, withExit(exitUsage, fmt.Errorf("invalid --timeout %s: use a positive duration such as 10s", flagTimeout))
 	}
+	if flagTimeout > modbus.MaxTimeout {
+		// go-modbus refuses a longer Timeout (since v1.32.0): say so as a
+		// usage error, before any I/O.
+		return conf, withExit(exitUsage, fmt.Errorf("invalid --timeout %s: use at most %s", flagTimeout, modbus.MaxTimeout))
+	}
 	if flagUnitID == 0 {
 		// go-sunspec reads unit 1 for unit ID 0: refuse rather than read
 		// another unit than the one asked for.

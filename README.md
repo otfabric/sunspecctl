@@ -106,7 +106,7 @@ sunspecctl
 |------|---------|-------------|
 | `--url` | `tcp://localhost:502` | Modbus device URL |
 | `--unit-id` | `1` | Modbus unit ID, 1–255 |
-| `--timeout` | `10s` | Operation timeout, a positive duration |
+| `--timeout` | `10s` | Operation timeout, a positive duration of at most 10m (since v0.14.0) |
 | `--json` | `false` | Output as JSON |
 | `--raw` | `false` | Include raw register hex in output |
 | `--baud` | `0` (19200) | Serial baud rate, for `rtu://` and `ascii://` URLs |
@@ -410,7 +410,7 @@ Tests need no hardware: they run against the SunSpec fixture server of go-sunspe
 ## Requirements
 
 - Go 1.26+ to build from source (not needed with the installer)
-- [otfabric/go-sunspec](https://github.com/otfabric/go-sunspec) v0.16.0+ and [otfabric/go-modbus](https://github.com/otfabric/go-modbus) v1.31.0+
+- [otfabric/go-sunspec](https://github.com/otfabric/go-sunspec) v0.16.0+ and [otfabric/go-modbus](https://github.com/otfabric/go-modbus) v1.32.0+
 
 ## Contributing
 
