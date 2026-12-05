@@ -1,5 +1,20 @@
 # sunspecctl Releases
 
+## v0.13.1
+
+**Date:** 2026-12-05
+**Previous release:** v0.13.0
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.31.0 (was v1.28.0) (go-modbus RELEASE.md, v1.29.0..v1.31.0). sunspecctl's code is unchanged and its tests pass with the race detector.
+  - Client commands: they close their client after their requests have returned, so the bounded drain of `Close` (v1.31.0) does not lengthen them. The `--source-addr` and `--proxy` connections honour their deadlines, so the request timeouts and their exit codes are unchanged.
+  - `serve`: its shutdown gives the Modbus server 5 s, within the new default `ServerConfig.StopTimeout` of 10 s (v1.31.0), so its bound is unchanged.
+
+---
+
 ## v0.13.0
 
 **Date:** 2026-12-04
