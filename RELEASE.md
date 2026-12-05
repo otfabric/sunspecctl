@@ -1,5 +1,30 @@
 # sunspecctl Releases
 
+## v0.14.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.13.1
+
+Minor release: `--timeout` is capped at 10 minutes, as go-modbus v1.32.0 caps a client's `Timeout`. Nothing changes on the wire.
+
+### Breaking
+
+- **`--timeout` above 10m is a usage error.** Before: `--timeout` took any positive duration. Now: a value above 10m (go-modbus `MaxTimeout`) fails before any I/O with `invalid --timeout <value>: use at most 10m0s` and exit code 2 (usage); 10m itself is accepted. Without this check go-modbus v1.32.0 would refuse the client's configuration when the command creates its client. Who notices: anyone who passes `--timeout` above 10 minutes, on any client command (`serve` does not use it).
+
+### Changed
+
+- **Built on go-modbus v1.32.0 (was v1.31.0)** (go-modbus RELEASE.md, v1.32.0). Apart from the cap above, the tool's behaviour is unchanged:
+  - Client commands set no `RetryPolicy`, so the bounded retry decision, the end of retries after an unknown outcome and the new default of `MaxAttempts` do not apply. Their `Logger` is go-modbus's `NopLogger` and they set no `ClientConnectionMetrics`, so the wait of `Close` for the client's delivery lanes does not lengthen a command.
+  - `serve` sets no `AllowClient`, `Authorizer`, `ConnectionAuthorizer` or `ConfigureTLS`, so the bounded decision hooks and the refusal of a TLS `Rand` do not apply; it stops its server from the command's goroutine, not from a callback.
+- README and [docs/exitcodes.md](docs/exitcodes.md) state the cap.
+
+### Tests
+
+- `TestClientConfig_TimeoutCap`: `--timeout 10m` is accepted and passes go-modbus's `ValidateConfig`; `10m0.001s` is a usage error. It fails at v0.13.1, which accepted any positive value.
+- `TestHostileFlagValues`: two rows for `--timeout` above 10m (`read`, `poll`), refused before any I/O with exit code 2.
+
+---
+
 ## v0.13.1
 
 **Date:** 2026-12-05

@@ -108,3 +108,24 @@ func TestSerialFlags_InHelp(t *testing.T) {
 		}
 	}
 }
+
+// --timeout is accepted up to go-modbus's MaxTimeout (10m) and refused as a
+// usage error above it (since v0.14.0; go-modbus v1.32.0 refuses a longer
+// Timeout).
+func TestClientConfig_TimeoutCap(t *testing.T) {
+	parseFlags(t, "--timeout", "10m")
+	got, err := clientConfig()
+	if err != nil {
+		t.Fatalf("--timeout 10m: %v", err)
+	}
+	if got.Timeout != modbus.MaxTimeout {
+		t.Errorf("Timeout = %v, want %v", got.Timeout, modbus.MaxTimeout)
+	}
+	if err := modbus.ValidateConfig(got); err != nil {
+		t.Errorf("go-modbus rejects --timeout 10m: %v", err)
+	}
+	parseFlags(t, "--timeout", "10m0.001s")
+	if _, err := clientConfig(); err == nil || !strings.Contains(err.Error(), "invalid --timeout 10m0.001s: use at most 10m0s") {
+		t.Fatalf("--timeout 10m0.001s: %v, want the usage error", err)
+	}
+}
