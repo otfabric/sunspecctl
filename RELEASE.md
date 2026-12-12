@@ -1,5 +1,19 @@
 # sunspecctl Releases
 
+## v0.14.4
+
+**Date:** 2026-12-12
+**Previous release:** v0.14.3
+
+Patch release: built on go-sunspec v0.20.0. No command or flag is added or changed. Nothing changes on the wire, and the output of every command is unchanged.
+
+### Changed
+
+- **Built on go-sunspec v0.20.0 (was v0.16.0)** (go-sunspec RELEASE.md, v0.17.0..v0.20.0). In these releases go-sunspec's code changed only in documentation: decoding, discovery, the models and the device file are the same, so `detect`, `models`, `read`, `poll`, `write`, `capture` and `template` print what they printed before. Each release moved go-sunspec's go-modbus requirement (up to v1.35.0); sunspecctl already requires go-modbus v1.35.0 itself, so the behaviour changes these releases list under Breaking were already in effect and are described in sunspecctl's notes of v0.14.0 to v0.14.3. `serve` builds its go-modbus server itself and does not use go-sunspec's `Serve`, so the framings `Serve` accepts since go-sunspec v0.19.0 do not reach it; it still listens on `tcp://` and `tcp+tls://` only and refuses every other scheme with exit code 3.
+- The README states the requirement.
+
+---
+
 ## v0.14.3
 
 **Date:** 2026-12-12
