@@ -231,6 +231,17 @@ func loadDeviceFile(path string) (*devicefile.File, error) {
 	return df, nil
 }
 
+// checkServeURL refuses every scheme but tcp:// and tcp+tls://. go-modbus
+// serves more (rtu:// since v1.34.0, a serial line), but serve gives them
+// neither the serial flags nor a device that keeps silent for other unit
+// IDs. A URL without a scheme is go-modbus's to refuse, as before.
+func checkServeURL(rawURL string) error {
+	if scheme, _, ok := strings.Cut(rawURL, "://"); ok && scheme != "tcp" && scheme != "tcp+tls" {
+		return fmt.Errorf("--url %s: serve listens on tcp:// or tcp+tls:// only", rawURL)
+	}
+	return nil
+}
+
 // serveCmd returns the command that runs a SunSpec device from a file.
 func serveCmd() *cobra.Command {
 	var (
@@ -302,6 +313,11 @@ handshake) on standard error. The device runs until it is interrupted
 				return w.result()
 			}
 
+			// serve listens on TCP only: refuse the other schemes go-modbus
+			// serves before anything is opened (see checkServeURL).
+			if err := checkServeURL(flagURL); err != nil {
+				return withExit(exitInvalidInput, fmt.Errorf("serve: %w", err))
+			}
 			// loadTLS sets the exit code, as for the client commands: 2 for
 			// a missing flag, 3 for a file that cannot be used.
 			cert, clientCAs, err := loadTLS(flagURL)

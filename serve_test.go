@@ -511,10 +511,31 @@ func TestServeFileErrors(t *testing.T) {
 
 func TestServeListenErrors(t *testing.T) {
 	path := writeFile(t, exampleDevice)
-	// A transport go-modbus has no server for.
+	// A serial line: go-modbus serves rtu:// since v1.34.0, serve does not.
+	// It is refused before any port is opened, with exit 3 as when go-modbus
+	// refused the scheme.
 	r := runCLI(t, "serve", "--file", path, "--url", "rtu:///dev/null")
-	if r.err == nil || !strings.HasPrefix(r.err.Error(), "serve: ") {
+	if r.err == nil || r.err.Error() != "serve: --url rtu:///dev/null: serve listens on tcp:// or tcp+tls:// only" {
 		t.Errorf("rtu URL: %v", r.err)
+	}
+	if got := exitCode(r.err); got != exitInvalidInput {
+		t.Errorf("rtu URL: exit %d, want %d", got, exitInvalidInput)
+	}
+	wantNoCommandOutput(t, r)
+	// Every other scheme but tcp and tcp+tls, whether go-modbus serves it
+	// or not, is refused the same way.
+	for _, u := range []string{"udp://127.0.0.1:1", "ascii:///dev/null", "rtuovertcp://127.0.0.1:1", "nosuch://x"} {
+		r = runCLI(t, "serve", "--file", path, "--url", u)
+		want := "serve: --url " + u + ": serve listens on tcp:// or tcp+tls:// only"
+		if r.err == nil || r.err.Error() != want || exitCode(r.err) != exitInvalidInput {
+			t.Errorf("%s: %v (exit %d)", u, r.err, exitCode(r.err))
+		}
+		wantNoCommandOutput(t, r)
+	}
+	// Without a scheme go-modbus refuses the URL, as before.
+	r = runCLI(t, "serve", "--file", path, "--url", "127.0.0.1:1")
+	if r.err == nil || !strings.HasPrefix(r.err.Error(), "serve: ") || exitCode(r.err) != exitInvalidInput {
+		t.Errorf("URL without scheme: %v (exit %d)", r.err, exitCode(r.err))
 	}
 	wantNoCommandOutput(t, r)
 	// TLS needs certificates this command cannot be given.

@@ -7,7 +7,7 @@ sunspecctl's exit codes are a script-facing contract (`exit.go`). They follow th
 | 0 | ok | Success. `poll` and `serve` also exit 0 after SIGINT or SIGTERM |
 | 1 | findings | The device answered and is not a SunSpec device: no probed base address holds the "SunS" marker. This includes `detect`, which then prints no result |
 | 2 | usage | Unknown command or flag, missing argument, invalid serial setting, an invalid `SUNSPECCTL_FORMAT`, a `--timeout` or `--interval` that is not positive, a `--timeout` above 10m (since v0.14.0), a negative `--count`, `--unit-id 0` for a client command, a `tcp+tls://` URL without `--tls-cert`, `--tls-key` or `--tls-ca` (for `serve` as for the client commands; `serve` exited 3 before v0.9.0), an invalid `--proxy` or `--source-addr` (or `SUNSPECCTL_PROXY`, `SUNSPECCTL_SOURCE_ADDR`), `--proxy` with a UDP or serial URL, `--source-addr` with a serial URL, either flag on `serve` |
-| 3 | invalid_input | An invalid URL, device file, TLS file (also one over its size limit: 16 MiB for a device file, 4 MiB for a PEM file), unknown point name, or a model without a schema for `template` |
+| 3 | invalid_input | An invalid URL (for `serve`, any URL but `tcp://` and `tcp+tls://`, `rtu://` included), device file, TLS file (also one over its size limit: 16 MiB for a device file, 4 MiB for a PEM file), unknown point name, or a model without a schema for `template` |
 | 4 | transport | Connecting failed or the connection was lost, also a `--proxy` that refuses the connection; `serve` cannot listen |
 | 5 | timeout | `--timeout` passed |
 | 6 | protocol | A Modbus exception, a malformed frame, registers that do not decode as SunSpec |
