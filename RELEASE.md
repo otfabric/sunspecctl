@@ -1,5 +1,26 @@
 # sunspecctl Releases
 
+## v0.14.2
+
+**Date:** 2026-12-12
+**Previous release:** v0.14.1
+
+Patch release: built on go-modbus v1.34.1, with `serve` kept on TCP. No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- **Built on go-modbus v1.34.1 (was v1.32.0)** (go-modbus RELEASE.md, v1.33.0..v1.34.1). For the tool this means:
+  - go-modbus v1.34.0 serves `rtu://` (one slave on a serial line). `serve` passes `--url` to go-modbus, so without a check of its own it would have started serving a serial port at go-modbus's default line settings, ignoring `--baud`, `--data-bits`, `--parity` and `--stop-bits`, and answering requests for other unit IDs with exception 0x0B, which a slave on a shared line must not do. `serve` now refuses every scheme but `tcp://` and `tcp+tls://` itself, before it opens anything, with `serve: --url <url>: serve listens on tcp:// or tcp+tls:// only` and exit code 3 (invalid input), the exit code go-modbus's refusal of the scheme gave before; this also covers the server schemes later go-modbus releases add. A URL without a scheme is refused by go-modbus, as before.
+  - Client commands set `DialTimeout` to 5 s, below the 10-minute cap of v1.33.0, and no `RetryPolicy`, so the bound on concurrent `ShouldRetry` calls does not apply. Their `Logger` is `NopLogger` and they set no `ClientConnectionMetrics`, `TLSHandshakeMetrics` or `ResponseAnomalyMetrics`, so the client's separate capacity for security reports (v1.34.0) does not change a command.
+  - `serve` sets no `TLSHandshakeTimeout` and no metrics. Its `Logger` writes go-modbus's warnings to standard error: the warning of a refused connection or a failed accept is now written by a goroutine of its own, and the line that counts dropped log entries reads "N log entries of the accept loop … were not written" (v1.34.0).
+- README states the requirement; [docs/exitcodes.md](docs/exitcodes.md) lists the `serve` URLs refused with exit code 3.
+
+### Tests
+
+- `TestServeListenErrors`: `serve --url rtu:///dev/null`, `udp://`, `ascii://`, `rtuovertcp://` and an unknown scheme fail with the message above and exit code 3 and write nothing; a URL without a scheme is still refused with exit code 3. Built on go-modbus v1.34.1 without the check, the `rtu://` case fails: `serve` tried to open the port.
+
+---
+
 ## v0.14.1
 
 **Date:** 2026-12-12
