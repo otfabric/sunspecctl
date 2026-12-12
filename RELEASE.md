@@ -1,5 +1,23 @@
 # sunspecctl Releases
 
+## v0.14.3
+
+**Date:** 2026-12-12
+**Previous release:** v0.14.2
+
+Patch release: built on go-modbus v1.35.0. No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- **Built on go-modbus v1.35.0 (was v1.34.1)** (go-modbus RELEASE.md, v1.35.0). The client is unchanged in that release, so the client commands behave as before. go-modbus's server now also serves `udp://`, `ascii://`, `rtuovertcp://`, `rtuoverudp://` and `asciiovertcp://`; `serve` already refuses every scheme but `tcp://` and `tcp+tls://` itself (since v0.14.2), before it opens anything, with exit code 3, so none of them is served and the changes to go-modbus's `rtu://` server do not reach it. `serve` on `tcp://` and `tcp+tls://` is unchanged.
+- README states the requirement; [docs/exitcodes.md](docs/exitcodes.md) names the schemes `serve` refuses.
+
+### Tests
+
+- `TestServeListenErrors` also covers `rtuoverudp://` and `asciiovertcp://`: refused with exit code 3 and no output.
+
+---
+
 ## v0.14.2
 
 **Date:** 2026-12-12

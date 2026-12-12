@@ -523,8 +523,9 @@ func TestServeListenErrors(t *testing.T) {
 	}
 	wantNoCommandOutput(t, r)
 	// Every other scheme but tcp and tcp+tls, whether go-modbus serves it
-	// or not, is refused the same way.
-	for _, u := range []string{"udp://127.0.0.1:1", "ascii:///dev/null", "rtuovertcp://127.0.0.1:1", "nosuch://x"} {
+	// or not, is refused the same way: go-modbus v1.35.0 serves udp, ascii,
+	// rtuovertcp, rtuoverudp and asciiovertcp.
+	for _, u := range []string{"udp://127.0.0.1:1", "ascii:///dev/null", "rtuovertcp://127.0.0.1:1", "rtuoverudp://127.0.0.1:1", "asciiovertcp://127.0.0.1:1", "nosuch://x"} {
 		r = runCLI(t, "serve", "--file", path, "--url", u)
 		want := "serve: --url " + u + ": serve listens on tcp:// or tcp+tls:// only"
 		if r.err == nil || r.err.Error() != want || exitCode(r.err) != exitInvalidInput {
