@@ -5,8 +5,8 @@ github.com/otfabric/go-modbus v1.35.0 h1:1XysPIl0tqNeoKQBzMhb2cXM2mMgel++4JWvDom
 github.com/otfabric/go-modbus v1.35.0/go.mod h1:9UIaiEp4EKZssH7eAkcHBXvr3Vv9rQZ5/I48LVlrq4A=
 github.com/otfabric/go-serial v0.7.0 h1:ZPexAGdvZUNniyTituy3v/YOQQHAAxq7or7lSqWrqtE=
 github.com/otfabric/go-serial v0.7.0/go.mod h1:CGEz7RtffVDY/EBU8oN/ydSCjMOdtRpB0LNTc8BmSUQ=
-github.com/otfabric/go-sunspec v0.20.0 h1:cQCPF4vygWR1wVq3KI/oi+GG92FSmbopfI032C7anrc=
-github.com/otfabric/go-sunspec v0.20.0/go.mod h1:hPLxaE4dYj2ykYXTZgzLkrPUg/mpegEzQeqCLOISd/A=
+github.com/otfabric/go-sunspec v0.21.0 h1:acFdUNXono25LOx3lEWlTGCRJFQYd1qVpFodtF6iN3U=
+github.com/otfabric/go-sunspec v0.21.0/go.mod h1:hPLxaE4dYj2ykYXTZgzLkrPUg/mpegEzQeqCLOISd/A=
 github.com/russross/blackfriday/v2 v2.1.0/go.mod h1:+Rmxgy9KzJVeS9/2gXHxylqXiyQDYRxCVz55jmeOWTM=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=

@@ -1,5 +1,18 @@
 # sunspecctl Releases
 
+## v0.14.6
+
+**Date:** 2026-12-23
+**Previous release:** v0.14.5
+
+Patch release: built on go-sunspec v0.21.0. No command or flag is added or changed.
+
+### Changed
+
+- **Built on go-sunspec v0.21.0 (was v0.20.0)** (go-sunspec RELEASE.md, v0.21.0). Detection, models, reading and writing are unchanged. `serve` answers a write or read with exception 6 (server device busy) when 10 of its decisions are already running; its own decisions return at once, so this is not expected in use. go-sunspec's events come on two queues; sunspecctl uses none of them.
+- The repository follows otfabric/engineering policy 1.11 (was 1.9).
+
+---
 ## v0.14.4
 
 **Date:** 2026-12-12
