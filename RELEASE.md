@@ -1,5 +1,18 @@
 # sunspecctl Releases
 
+## v0.14.8
+
+**Date:** 2027-01-02
+**Previous release:** v0.14.7
+
+Patch release: built on go-modbus v1.35.4. No command or flag is added or changed.
+
+### Changed
+
+- **Built on go-modbus v1.35.4 (was v1.35.2)** (go-modbus RELEASE.md, v1.35.3..v1.35.4). v1.35.4 changes only the `rtu://` server, and `serve` accepts `tcp://` and `tcp+tls://` only, so sunspecctl behaves as before.
+
+---
+
 ## v0.14.7
 
 **Date:** 2027-01-01
